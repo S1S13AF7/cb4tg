@@ -13,14 +13,26 @@ version_compare(PHP_VERSION, '7.0', '>=') or die('Потрібен PHP >= 7.0');
 /* Підключення конфігурації БД поруч із файлом */
 $conf_main = __DIR__ . '/conf.php';
 $conf_example = __DIR__ . '/conf.example.php';
+$conf_iris = __DIR__ . '/db.php';
+
+if (!is_file($conf_main) && is_file($conf_example)) {
+	@copy($conf_example, $conf_main);
+}
 
 if (is_file($conf_main)) {
 	require_once $conf_main;
-} elseif (is_file($conf_example)) {
-	require_once $conf_example;
+} elseif (is_file($conf_iris)) {
+	require_once $conf_iris;
 } else {
 	header('Content-Type: text/plain; charset=utf-8', true);
-	exit('Конфіг не знайдено');
+	exit('DB config not found');
+}
+
+if (!defined('DB_PASS') && defined('DB_PASSWORD')) {
+	define('DB_PASS', DB_PASSWORD);
+}
+if (!defined('DB_NAME') && defined('DB_DATABASE')) {
+	define('DB_NAME', DB_DATABASE);
 }
 
 class Db {
@@ -38,33 +50,8 @@ class Db {
 			}
 			$db->set_charset('utf8mb4');
 			self::$conn = $db;
-			self::install();
 		}
 		return self::$conn;
-	}
-	
-	private static function install() {
-		$lock = __DIR__ . '/.installed.php';
-		$sql_file = __DIR__ . '/db.sql';
-		if (is_file($lock) || !is_file($sql_file) || !self::$conn) {
-			return;
-		}
-		$sql = file_get_contents($sql_file);
-		if ($sql && self::$conn->multi_query($sql)) {
-			while (self::$conn->more_results()) {
-				self::$conn->next_result();
-			}
-			$stamp = "<?php\n"
-			. "# кодування UTF-8\n"
-			. "# signed: " . date('Y-m-d H:i:s') . ' (' . time() . ")\n"
-			. "header((\$_SERVER['SERVER_PROTOCOL'] ?? 'HTTP/1.1') . ' 403 Forbidden', true, 403);\n"
-			. "header('Content-Type: application/json; charset=utf-8', true);\n"
-			. "echo json_encode(['error' => 
-			['error_code' => 403, 'error_msg' => 'Forbidden']
-			], JSON_UNESCAPED_UNICODE);\n"
-			. "exit;\n";
-			@file_put_contents($lock, $stamp);
-		}
 	}
 	
 	public static function run($sql, $types = '', $params = []) {
