@@ -3,3 +3,4 @@ ping						ping
 bind						bind
 noeb						noeb
 signal						signal
+trycf						trycf
